@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>基金从业自学刷题</title>
+<meta name="description" content="基金从业资格考试科目一、科目二自学刷题：章节学习、刷题、错题本、进度记录。">
+<style>
+:root{--navy:#17365d;--teal:#0e7c7b;--bg:#f4f7fa;--card:#fff;--text:#1c2b3a;--muted:#64748b;--line:#dbe4ee;--good:#12805c;--bad:#c0392b;--gold:#c98a1b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.6}
+header{background:var(--navy);color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:13px;opacity:.85}
+main{max-width:760px;margin:0 auto;padding:14px 14px 96px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:17px;color:var(--navy)}
+.card h3{margin:0 0 6px;font-size:15px;color:var(--teal)}
+.muted{color:var(--muted);font-size:14px}
+.big{font-size:28px;font-weight:700;color:var(--navy)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+.grid3 .card{margin:0;padding:12px 4px}
+button{font:inherit;border:0;border-radius:12px;padding:13px 16px;background:var(--teal);color:#fff;font-weight:600;cursor:pointer;width:100%}
+button.secondary{background:#e8eff6;color:var(--navy)}
+button.ghost{background:transparent;color:var(--teal);border:1px solid var(--teal)}
+button:active{opacity:.85}
+.btnrow{display:grid;gap:10px;margin-top:10px}
+.btnrow2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--muted);border-radius:0;padding:10px 0 8px;font-size:13px;font-weight:500;position:relative}
+nav button.on{color:var(--teal);font-weight:700}
+nav .ico{display:block;font-size:19px;line-height:1.2}
+.badge{position:absolute;top:4px;right:calc(50% - 22px);background:var(--bad);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;line-height:16px}
+.opt{display:block;width:100%;text-align:left;background:#fff;color:var(--text);border:1.5px solid var(--line);margin:8px 0;font-weight:400}
+.opt.right{border-color:var(--good);background:#eaf7f1}
+.opt.wrong{border-color:var(--bad);background:#fdecea}
+.opt:disabled{opacity:1}
+.tag{display:inline-block;background:#e8eff6;color:var(--navy);border-radius:99px;padding:1px 10px;font-size:12px;margin-right:6px}
+.explain{background:#f0f6fb;border-left:4px solid var(--teal);padding:10px 12px;border-radius:0 10px 10px 0;margin-top:10px;font-size:15px}
+select,input[type=search]{font:inherit;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin:6px 0}
+label.task{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+label.task:last-child{border-bottom:0}
+label.task input{width:20px;height:20px;margin-top:3px;accent-color:var(--teal)}
+details{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+summary{font-weight:600;color:var(--navy);cursor:pointer}
+.progress{height:10px;background:#e8eff6;border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--teal)}
+footer{max-width:760px;margin:0 auto;padding:0 14px 110px;color:var(--muted);font-size:13px}
+.hidden{display:none}
+.timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold)}
+</style>
+</head>
+<body>
+<header><h1>基金从业自学刷题</h1><p>科目一 + 科目二 · 每天刷一点，稳稳过线</p></header>
+<main id="app"></main>
+<footer>
+报考小卡片：成年 + 高中以上学历即可报考，不限专业和工作年限；全国统考一年2次，61元/科，每科100道单选、120分钟、60分合格。官方报名：baoming.amac.org.cn，考试时间以中国证券投资基金业协会当期公告为准。本站题目为按2026年度修订大纲编写的原创练习题，不是协会真题。
+</footer>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s);
+let Q=[],tab='today',quiz=null;
+const store={
+ get(k,d){try{return JSON.parse(localStorage.getItem('fund_'+k))??d}catch(e){return d}},
+ set(k,v){localStorage.setItem('fund_'+k,JSON.stringify(v))}
+};
+let attempts=store.get('attempts',[]),wrong=store.get('wrong',{}),tasks=store.get('tasks',{}),checkins=store.get('checkins',[]);
+const CHAPTERS={
+'科目一':[
+['金融市场与资产管理','金融市场是资金融通的场所；资产管理是受托管理他人资产并收取费用。','记住：受托、专业、为投资者利益管理。'],
+['基金概述','基金集合众多投资者资金，由管理人投资、托管人保管，收益风险由投资者承担。','开放式份额可变可申赎，封闭式份额固定场内交易。'],
+['基金法律法规体系和监管体系','证监会行政监管，基金业协会自律管理，交易所等也有自律职责。','监管找证监会，自律找协会。'],
+['基金市场参与主体及其从业人员的法规要求','管理人管投资，托管人管保管监督，销售机构管适当性，从业人员守执业规范与廉洁要求。','谁干什么活，责任就落在谁身上。'],
+['基金活动的法规要求','募集、销售、投资、信息披露全过程合规：不承诺收益、不公开募集私募、披露真实准确完整及时。','所有“保证赚钱”的话术都是红线。'],
+['基金管理人的合规管理、风险管理和内部控制','合规、风控、内控三道防线，目标是防风险、保财产、促合规，不保证盈利。','内控管风险，不管收益。'],
+['基金职业道德规范','诚实守信、忠实勤勉、投资者利益优先、保密、公平对待客户。','信义义务 = 忠实 + 勤勉。'],
+['基金行业文化建设','合规、诚信、专业、稳健，长期主义，绩效考核兼顾合规与长期业绩。','不以短期规模论英雄。']],
+'科目二':[
+['证券投资基金概述','基金定义、类别、运作环节与参与主体，与股票、债券、银行存款的区别。','基金买的是一篮子资产的份额。'],
+['基金的类型','股票、债券、货币、混合、指数、ETF、QDII、FOF、REITs等，各有风险收益特征。','先看投什么，再看风险多大。'],
+['投资管理基础','财务报表、财务比率、杜邦分析、货币时间价值。','ROE=净利率×周转率×权益乘数。'],
+['权益投资','股票估值：市盈率、市净率、股利贴现、自由现金流贴现。','价值 = 未来现金流的现值。'],
+['固定收益投资','债券价格与利率反向变动；久期衡量利率敏感度；到期收益率是现金流现值等于价格的折现率。','利率涨，债价跌；久期越大跌得越多。'],
+['衍生工具','期货标准化场内交易、保证金逐日结算；期权买方权利有限损失、卖方风险大。','衍生品是双刃剑，先懂杠杆。'],
+['另类投资','房地产、REITs、私募股权、大宗商品等，流动性通常较弱。','另类不等于高收益。'],
+['投资管理流程','定目标、定政策、选资产、构建组合、评估调整的闭环。','先定目标，再谈选股。'],
+['投资组合管理','分散降低非系统性风险；贝塔测系统性风险；CAPM只补偿系统性风险。','分散能消掉的，不值得市场付钱。'],
+['投资交易管理','交易成本、流动性、交易执行与公平交易。','好价格也要能成交。'],
+['投资风险管理','市场、信用、流动性、操作等风险的识别、度量与控制；夏普比率看单位风险超额收益。','先活下来，再谈赚多少。'],
+['基金业绩评价','与业绩比较基准比、风险调整后收益、阿尔法、跟踪误差。','不看基准的收益没有意义。'],
+['基金的募集、交易与登记','认购、申购、赎回、转换、登记结算的基本规则。','申购份额=净申购金额÷份额净值。'],
+['基金的投资交易与结算','场内场外交易、清算交收、资金与证券的划付。','交易完成不等于结算完成。'],
+['基金的估值、费用与会计核算','份额净值=(资产-负债)÷总份额；管理费托管费从基金资产计提。','净值每天算，费用天天扣。'],
+['基金的利润分配与税收','分红方式、除息、基金与投资者的税收处理。','分红不是额外赚钱，是左手换右手。'],
+['基金的信息披露','定期报告、临时公告，真实准确完整及时。','披露是给投资者看的，不是广告。'],
+['基金销售基础知识','了解客户、了解产品、风险匹配、风险揭示，普通投资者特别保护。','把合适的产品卖给合适的人。']]};
+const FORMULAS=[
+['份额净值','(基金资产总值 − 基金负债) ÷ 基金总份额'],
+['申购份额','净申购金额 ÷ 申购日份额净值'],
+['赎回金额','赎回份额 × 赎回日份额净值 − 赎回费'],
+['夏普比率','(组合收益 − 无风险收益) ÷ 收益标准差'],
+['流动比率','流动资产 ÷ 流动负债'],
+['杜邦分析','ROE = 销售净利率 × 资产周转率 × 权益乘数'],
+['久期','久期越大，债券价格对利率变化越敏感；利率上升，价格下降']];
+const WEEKS=['摸底：通读大纲，做一套随机题，建错题习惯','科目二：基金类型+投资管理基础','科目二：权益投资','科目二：固定收益+衍生工具','科目二：另类投资+组合管理','科目二：风险管理+业绩评价','科目二：募集交易+估值费用','科目二：信披+销售+公式全过一遍','科目一：参与主体+基金活动法规','科目一：合规内控+职业道德+行业文化','两科模拟考试+只刷错题','考前冲刺：模拟+公式法条清单'];
+const DAYTASKS=['学1章学习卡片（约20分钟）','刷30道题并看解析（约30分钟）','重做错题本里10道（约15分钟）','睡前回忆今天3个知识点'];
+
+function stats(){const t=attempts.length,r=attempts.filter(a=>a.ok).length;
+ const by={};['科目一','科目二'].forEach(s=>{const a=attempts.filter(x=>x.subject===s);by[s]={t:a.length,r:a.filter(x=>x.ok).length}});
+ return{t,r,rate:t?Math.round(r/t*100):0,by,wrong:Object.values(wrong).filter(w=>!w.mastered).length}}
+function save(){store.set('attempts',attempts);store.set('wrong',wrong);store.set('tasks',tasks);store.set('checkins',checkins)}
+function checkin(){const d=new Date().toISOString().slice(0,10);if(!checkins.includes(d))checkins.push(d)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function renderNav(){const s=stats();
+ const items=[['today','⌂','今日'],['learn','▤','学习'],['quiz','✎','刷题'],['wrong','↺','错题'],['progress','◔','进度']];
+ $('#nav').innerHTML=items.map(([k,i,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><span class="ico">${i}</span>${n}${k==='wrong'&&s.wrong?`<span class="badge">${s.wrong}</span>`:''}</button>`).join('')}
+function go(t){tab=t;quiz=null;render()}
+function render(){renderNav();({today:vToday,learn:vLearn,quiz:vQuiz,wrong:vWrong,progress:vProgress})[tab]()}
+
+function vToday(){const s=stats();const week=store.get('week',1);
+ $('#app').innerHTML=`
+ <div class="grid3">
+  <div class="card"><div class="big">${s.t}</div><div class="muted">已刷题</div></div>
+  <div class="card"><div class="big">${s.rate}%</div><div class="muted">正确率</div></div>
+  <div class="card"><div class="big">${s.wrong}</div><div class="muted">待攻克错题</div></div>
+ </div>
+ <div class="card"><h2>第 ${week} 周 · ${WEEKS[week-1]}</h2>
+ <div class="progress"><i style="width:${week/12*100}%"></i></div>
+ <div class="btnrow2"><button class="secondary" onclick="setWeek(${week-1})" ${week<=1?'disabled style=opacity:.4':''}>上一周</button>
+ <button class="secondary" onclick="setWeek(${week+1})" ${week>=12?'disabled style=opacity:.4':''}>下一周</button></div></div>
+ <div class="card"><h2>今日任务（60–90分钟）</h2>
+ ${DAYTASKS.map((t,i)=>{const k=new Date().toISOString().slice(0,10)+'_'+i;return `<label class="task"><input type="checkbox" ${tasks[k]?'checked':''} onchange="toggleTask('${k}',this.checked)"><span>${t}</span></label>`}).join('')}
+ </div>
+ <div class="card"><h2>开始刷题</h2><p class="muted">题库共 ${Q.length} 题（科目一 ${Q.filter(q=>q.subject==='科目一').length} · 科目二 ${Q.filter(q=>q.subject==='科目二').length}），答错自动进错题本。</p>
+ <div class="btnrow"><button onclick="startQuiz('random')">随机刷 20 题</button>
+ <button class="secondary" onclick="go('quiz')">章节练习 / 模拟考试</button></div></div>`}
+function setWeek(w){if(w>=1&&w<=12){store.set('week',w);render()}}
+function toggleTask(k,v){tasks[k]=v;if(v)checkin();save();renderNav()}
+
+function vLearn(){let h='<div class="card"><h2>公式卡</h2>'+FORMULAS.map(f=>`<p><b>${f[0]}</b><br><span class="muted">${f[1]}</span></p>`).join('')+'</div>';
+ for(const sub of Object.keys(CHAPTERS)){h+=`<div class="card"><h2>${sub}</h2>`+CHAPTERS[sub].map((c,i)=>
+  `<details><summary>${i+1}. ${c[0]}</summary><p>${c[1]}</p><p class="muted">一句话：${c[2]}</p>
+   <button class="ghost" onclick="startQuiz('chapter','${sub}','${c[0]}')">刷这一章的题</button></details>`).join('')+'</div>'}
+ $('#app').innerHTML=h}
+
+function vQuiz(){if(quiz)return vQuizRun();
+ const chapters=s=>[...new Set(Q.filter(q=>q.subject===s).map(q=>q.chapter))];
+ $('#app').innerHTML=`
+ <div class="card"><h2>随机练习</h2><p class="muted">两科混合，适合碎片时间。</p>
+ <div class="btnrow2"><button onclick="startQuiz('random',null,null,10)">随机10题</button>
+ <button onclick="startQuiz('random',null,null,20)">随机20题</button></div></div>
+ <div class="card"><h2>章节练习</h2>
+ <select id="qsub" onchange="fillChapters()"><option>科目一</option><option>科目二</option></select>
+ <select id="qch"></select>
+ <button onclick="startQuiz('chapter',document.querySelector('#qsub').value,document.querySelector('#qch').value)">开始章节练习</button></div>
+ <div class="card"><h2>模拟考试</h2><p class="muted">按科目抽题计时，交卷出分，60分合格。未答题计入错题。</p>
+ <div class="btnrow2"><button class="secondary" onclick="startQuiz('exam','科目一')">科目一模拟</button>
+ <button class="secondary" onclick="startQuiz('exam','科目二')">科目二模拟</button></div></div>`;
+ fillChapters()}
+function fillChapters(){const s=$('#qsub').value;const chs=[...new Set(Q.filter(q=>q.subject===s).map(q=>q.chapter))];
+ $('#qch').innerHTML=chs.map(c=>`<option>${esc(c)}</option>`).join('')}
+
+function startQuiz(mode,subject,chapter,n){
+ let pool=Q.map((q,i)=>({...q,id:i}));
+ if(subject)pool=pool.filter(q=>q.subject===subject);
+ if(chapter)pool=pool.filter(q=>q.chapter===chapter);
+ pool=shuffle(pool);
+ if(mode==='random')pool=pool.slice(0,n||20);
+ if(mode==='exam')pool=pool.slice(0,Math.min(100,pool.length));
+ if(!pool.length){alert('这一章还没有题目');return}
+ quiz={mode,subject,chapter,list:pool,idx:0,answers:{},done:false,start:Date.now(),limit:mode==='exam'?pool.length*72:0};
+ tab='quiz';render();
+ if(mode==='exam'){quiz.timer=setInterval(()=>{const el=$('#timer');if(!el){clearInterval(quiz.timer);return}
+  const left=quiz.limit-Math.floor((Date.now()-quiz.start)/1000);
+  el.textContent='剩余 '+Math.max(0,Math.floor(left/60))+':'+String(Math.max(0,left%60)).padStart(2,'0');
+  if(left<=0)finishExam()},500)}}
+function vQuizRun(){const q=quiz.list[quiz.idx];const answered=quiz.answers[q.id]!==undefined;
+ if(quiz.done)return vQuizResult();
+ $('#app').innerHTML=`<div class="card">
+ <p><span class="tag">${q.subject}</span><span class="tag">${esc(q.chapter)}</span>
+ <span class="muted">第 ${quiz.idx+1} / ${quiz.list.length} 题</span>
+ ${quiz.mode==='exam'?'<span class="timer" id="timer"></span>':''}</p>
+ <div class="progress"><i style="width:${(quiz.idx+1)/quiz.list.length*100}%"></i></div>
+ <h2 style="margin-top:14px">${esc(q.question)}</h2>
+ ${q.options.map((o,i)=>{let cls='opt';
+   if(answered&&quiz.mode!=='exam'){if(i===q.answer)cls+=' right';else if(i===quiz.answers[q.id])cls+=' wrong'}
+   else if(quiz.answers[q.id]===i)cls+=' right';
+   return `<button class="${cls}" ${answered&&quiz.mode!=='exam'?'disabled':''} onclick="answer(${i})">${'ABCD'[i]}. ${esc(o)}</button>`}).join('')}
+ ${answered&&quiz.mode!=='exam'?`<div class="explain"><b>${quiz.answers[q.id]===q.answer?'答对了':'答错了，正确答案 '+'ABCD'[q.answer]}</b><br>${esc(q.explanation)}</div>`:''}
+ <div class="btnrow2">
+  <button class="secondary" onclick="moveQ(-1)" ${quiz.idx===0?'disabled style=opacity:.4':''}>上一题</button>
+  ${quiz.idx<quiz.list.length-1?`<button onclick="moveQ(1)">下一题</button>`:
+    quiz.mode==='exam'?`<button onclick="finishExam()">交卷</button>`:`<button onclick="finishPractice()">完成</button>`}
+ </div>
+ ${quiz.mode==='exam'?'<div class="btnrow"><button class="ghost" onclick="finishExam()">提前交卷</button></div>':''}
+ </div>`}
+function answer(i){const q=quiz.list[quiz.idx];
+ if(quiz.mode!=='exam'&&quiz.answers[q.id]!==undefined)return;
+ quiz.answers[q.id]=i;
+ if(quiz.mode!=='exam'){const ok=i===q.answer;
+  attempts.push({id:q.id,subject:q.subject,ok,t:Date.now()});
+  if(!ok)wrong[q.id]={mastered:false,t:Date.now()};
+  checkin();save()}
+ render()}
+function moveQ(d){quiz.idx=Math.min(quiz.list.length-1,Math.max(0,quiz.idx+d));render()}
+function finishPractice(){quiz.done=true;render()}
+function finishExam(){if(!quiz||quiz.done)return;clearInterval(quiz.timer);
+ quiz.list.forEach(q=>{const ok=quiz.answers[q.id]===q.answer;
+  attempts.push({id:q.id,subject:q.subject,ok,t:Date.now()});
+  if(!ok)wrong[q.id]={mastered:false,t:Date.now()}});
+ checkin();save();quiz.done=true;render()}
+function vQuizResult(){const total=quiz.list.length;
+ const right=quiz.list.filter(q=>quiz.answers[q.id]===q.answer).length;
+ const score=Math.round(right/total*100);
+ $('#app').innerHTML=`<div class="card" style="text-align:center">
+ <div class="big" style="font-size:44px">${score} 分</div>
+ <p>${right} / ${total} 题答对 · ${score>=60?'达到合格线，继续保持':'还没到60分，错题已收进错题本，攻克它们再来'}</p>
+ <div class="btnrow"><button onclick="go('wrong')">去看错题</button>
+ <button class="secondary" onclick="go('quiz')">再刷一组</button></div></div>
+ <div class="card"><h2>逐题回顾</h2>
+ ${quiz.list.map((q,i)=>`<details><summary>${i+1}. ${quiz.answers[q.id]===q.answer?'✓':'✗'} ${esc(q.question)}</summary>
+ <p>你的答案：${quiz.answers[q.id]===undefined?'未答':'ABCD'[quiz.answers[q.id]]} · 正确答案：${'ABCD'[q.answer]}</p>
+ <p class="muted">${esc(q.explanation)}</p></details>`).join('')}</div>`}
+
+function vWrong(){const ids=Object.keys(wrong).filter(id=>!wrong[id].mastered);
+ if(!ids.length){$('#app').innerHTML='<div class="card"><h2>错题本是空的</h2><p class="muted">去刷一组题，答错的会自动收进来。</p><button onclick="startQuiz(\'random\')">随机刷20题</button></div>';return}
+ $('#app').innerHTML=`<div class="card"><h2>待攻克错题 ${ids.length} 道</h2>
+ <button onclick="startWrong()">重做全部错题</button></div>`+
+ ids.map(id=>{const q=Q[id];return `<div class="card"><p><span class="tag">${q.subject}</span><span class="tag">${esc(q.chapter)}</span></p>
+ <h3>${esc(q.question)}</h3><p class="muted">正确答案：${'ABCD'[q.answer]}. ${esc(q.options[q.answer])}</p>
+ <p>${esc(q.explanation)}</p>
+ <button class="ghost" onclick="master(${id})">标记已掌握</button></div>`}).join('')}
+function master(id){wrong[id].mastered=true;save();render()}
+function startWrong(){const ids=Object.keys(wrong).filter(id=>!wrong[id].mastered);
+ quiz={mode:'practice',list:shuffle(ids.map(id=>({...Q[id],id:+id}))),idx:0,answers:{},done:false};tab='quiz';render()}
+
+function vProgress(){const s=stats();
+ const row=sub=>{const b=s.by[sub];return `<p><b>${sub}</b>：刷 ${b.t} 题，正确率 ${b.t?Math.round(b.r/b.t*100):0}%</p>
+ <div class="progress"><i style="width:${b.t?b.r/b.t*100:0}%"></i></div>`};
+ $('#app').innerHTML=`<div class="grid3">
+ <div class="card"><div class="big">${s.t}</div><div class="muted">总刷题</div></div>
+ <div class="card"><div class="big">${s.rate}%</div><div class="muted">总正确率</div></div>
+ <div class="card"><div class="big">${checkins.length}</div><div class="muted">打卡天数</div></div></div>
+ <div class="card"><h2>分科进度</h2>${row('科目一')}${row('科目二')}
+ <p class="muted">题库共 ${Q.length} 题，已覆盖 ${new Set(attempts.map(a=>a.id)).size} 题。目标：模拟考试稳定 70 分以上再上考场。</p></div>
+ <div class="card"><h2>重新开始</h2><p class="muted">清空刷题记录、错题和打卡（进度保存在本机浏览器）。</p>
+ <button class="ghost" onclick="if(confirm('确定清空全部进度？')){attempts=[];wrong={};tasks={};checkins=[];save();render()}">清空进度</button></div>`}
+
+fetch('questions.json').then(r=>r.json()).then(d=>{Q=d;render()})
+ .catch(()=>{$('#app').innerHTML='<div class="card"><h2>题库加载失败</h2><p class="muted">请刷新页面重试。</p></div>'});
+</script>
+</body>
+</html>
