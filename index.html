@@ -65,6 +65,34 @@ const store={
  set(k,v){localStorage.setItem('fund_'+k,JSON.stringify(v))}
 };
 let attempts=store.get('attempts',[]),wrong=store.get('wrong',{}),tasks=store.get('tasks',{}),checkins=store.get('checkins',[]);
+let fsrs=store.get('fsrs',{});
+/* FSRS-6 排程（目标保留率85%）：答错Again/蒙对Hard/确定答对Good，几乎不给Easy */
+const FW=[0.212,1.2931,2.3065,8.2956,6.4133,0.8334,3.0194,0.001,1.8722,0.1666,0.796,1.4835,0.0614,0.2629,1.6483,0.6014,1.8729,0.5425,0.0912,0.0658,0.1542];
+const FDECAY=FW[20],FFACTOR=Math.pow(0.9,-1/FDECAY)-1,FRET=0.85,DAY=86400000;
+const fclamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const fInitD=g=>fclamp(FW[4]-Math.exp(FW[5]*(g-1))+1,1,10);
+const fNextD=(d,g)=>{const delta=-FW[6]*(g-3);const damped=d+delta*(10-d)/9;return fclamp(FW[7]*fInitD(4)+(1-FW[7])*damped,1,10)};
+const fR=(t,s)=>Math.pow(1+FFACTOR*t/s,-FDECAY);
+const fInterval=s=>Math.max(1,Math.round(s/FFACTOR*(Math.pow(FRET,-1/FDECAY)-1)));
+function fGrade(id,g){const now=Date.now();let c=fsrs[id];
+ if(!c){c={s:FW[g-1],d:fInitD(g),reps:1,lapses:g===1?1:0}}
+ else{const el=Math.max(0,Math.floor((now-c.last)/DAY));let s=c.s,d=c.d,sn;
+  if(el===0){sn=s*Math.exp(FW[17]*(g-3+FW[18]))*Math.pow(s,-FW[19]);if(g>=3)sn=Math.max(sn,s)}
+  else{const r=fR(el,s);
+   if(g===1){sn=Math.min(FW[11]*Math.pow(d,-FW[12])*(Math.pow(s+1,FW[13])-1)*Math.exp(FW[14]*(1-r)),s/Math.exp(FW[17]*FW[18]))}
+   else{const hard=g===2?FW[15]:1,easy=g===4?FW[16]:1;
+    sn=s*(1+Math.exp(FW[8])*(11-d)*Math.pow(s,-FW[9])*(Math.exp(FW[10]*(1-r))-1)*hard*easy)}}
+  c={s:fclamp(sn,0.001,36500),d:fNextD(d,g),reps:(c.reps||1)+1,lapses:(c.lapses||0)+(g===1?1:0)}}
+ c.last=now;c.due=now+fInterval(c.s)*DAY;fsrs[id]=c;return c}
+/* 旧错题迁移：没有排程记录的错题今天到期 */
+Object.keys(wrong).forEach(id=>{if(!wrong[id].mastered&&!fsrs[id])
+ fsrs[id]={s:FW[0],d:fInitD(1),reps:1,lapses:1,last:Date.now()-DAY,due:Date.now()}});
+function dueList(){const end=new Date();end.setHours(23,59,59,999);
+ return Object.keys(fsrs).filter(id=>Q[id]&&fsrs[id].due<=end.getTime()&&!(wrong[id]&&wrong[id].mastered))
+  .sort((a,b)=>fsrs[a].due-fsrs[b].due)}
+function dueLabel(id){const c=fsrs[id];if(!c)return'未排程';
+ const d=Math.round((new Date(c.due).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/DAY);
+ return d<0?`逾期${-d}天`:d===0?'今天到期':d===1?'明天到期':`${d}天后到期`}
 const CHAPTERS={
 '科目一':[
 ['金融市场与资产管理','金融市场是资金融通的场所；资产管理是受托管理他人资产并收取费用。','记住：受托、专业、为投资者利益管理。'],
@@ -108,7 +136,7 @@ const DAYTASKS=['学1章学习卡片（约20分钟）','刷30道题并看解析�
 function stats(){const t=attempts.length,r=attempts.filter(a=>a.ok).length;
  const by={};['科目一','科目二'].forEach(s=>{const a=attempts.filter(x=>x.subject===s);by[s]={t:a.length,r:a.filter(x=>x.ok).length}});
  return{t,r,rate:t?Math.round(r/t*100):0,by,wrong:Object.values(wrong).filter(w=>!w.mastered).length}}
-function save(){store.set('attempts',attempts);store.set('wrong',wrong);store.set('tasks',tasks);store.set('checkins',checkins)}
+function save(){store.set('attempts',attempts);store.set('wrong',wrong);store.set('tasks',tasks);store.set('checkins',checkins);store.set('fsrs',fsrs)}
 function checkin(){const d=new Date().toISOString().slice(0,10);if(!checkins.includes(d))checkins.push(d)}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -133,6 +161,9 @@ function vToday(){const s=stats();const week=store.get('week',1);
  <div class="card"><h2>今日任务（60–90分钟）</h2>
  ${DAYTASKS.map((t,i)=>{const k=new Date().toISOString().slice(0,10)+'_'+i;return `<label class="task"><input type="checkbox" ${tasks[k]?'checked':''} onchange="toggleTask('${k}',this.checked)"><span>${t}</span></label>`}).join('')}
  </div>
+ <div class="card"><h2>今日到期复习 ${dueList().length} 题</h2>
+ <p class="muted">按 FSRS 记忆排程（目标保留率85%）：在快忘还没忘那天出题。答错明天再来，蒙对的间隔短，确定会的间隔长。</p>
+ ${dueList().length?`<button onclick="startDue()">开始今日到期复习</button>`:'<p class="muted">今天没有到期题，去刷新题吧。</p>'}</div>
  <div class="card"><h2>开始刷题</h2><p class="muted">题库共 ${Q.length} 题（科目一 ${Q.filter(q=>q.subject==='科目一').length} · 科目二 ${Q.filter(q=>q.subject==='科目二').length}），答错自动进错题本。</p>
  <div class="btnrow"><button onclick="startQuiz('random')">随机刷 20 题</button>
  <button class="secondary" onclick="go('quiz')">章节练习 / 模拟考试</button></div></div>`}
@@ -188,7 +219,12 @@ function vQuizRun(){const q=quiz.list[quiz.idx];const answered=quiz.answers[q.id
    if(answered&&quiz.mode!=='exam'){if(i===q.answer)cls+=' right';else if(i===quiz.answers[q.id])cls+=' wrong'}
    else if(quiz.answers[q.id]===i)cls+=' right';
    return `<button class="${cls}" ${answered&&quiz.mode!=='exam'?'disabled':''} onclick="answer(${i})">${'ABCD'[i]}. ${esc(o)}</button>`}).join('')}
- ${answered&&quiz.mode!=='exam'?`<div class="explain"><b>${quiz.answers[q.id]===q.answer?'答对了':'答错了，正确答案 '+'ABCD'[q.answer]}</b><br>${esc(q.explanation)}</div>`:''}
+ ${answered&&quiz.mode!=='exam'?`<div class="explain"><b>${quiz.answers[q.id]===q.answer?'答对了':'答错了，正确答案 '+'ABCD'[q.answer]}</b><br>${esc(q.explanation)}
+ ${quiz.answers[q.id]===q.answer&&!(quiz.graded&&quiz.graded[q.id])?`<p class="muted" style="margin:8px 0 0">这题是蒙的还是真会？（决定下次复习间隔，不选按蒙对算）</p>
+ <div class="btnrow2"><button class="secondary" onclick="gradeConf(2)">蒙的 / 不确定</button>
+ <button onclick="gradeConf(3)">确定会，能讲理由</button></div>`:''}
+ ${quiz.graded&&quiz.graded[q.id]?`<p class="muted" style="margin:8px 0 0">已排程：下次复习 ${dueLabel(q.id)}（间隔${fInterval(fsrs[q.id].s)}天）</p>`:''}
+ ${quiz.answers[q.id]!==q.answer?`<p class="muted" style="margin:8px 0 0">已排程：明天再复习这道错题</p>`:''}</div>`:''}
  <div class="btnrow2">
   <button class="secondary" onclick="moveQ(-1)" ${quiz.idx===0?'disabled style=opacity:.4':''}>上一题</button>
   ${quiz.idx<quiz.list.length-1?`<button onclick="moveQ(1)">下一题</button>`:
@@ -201,15 +237,20 @@ function answer(i){const q=quiz.list[quiz.idx];
  quiz.answers[q.id]=i;
  if(quiz.mode!=='exam'){const ok=i===q.answer;
   attempts.push({id:q.id,subject:q.subject,ok,t:Date.now()});
-  if(!ok)wrong[q.id]={mastered:false,t:Date.now()};
+  if(!ok){wrong[q.id]={mastered:false,t:Date.now()};fGrade(q.id,1)}
   checkin();save()}
  render()}
-function moveQ(d){quiz.idx=Math.min(quiz.list.length-1,Math.max(0,quiz.idx+d));render()}
-function finishPractice(){quiz.done=true;render()}
+function gradeConf(g){const q=quiz.list[quiz.idx];quiz.graded=quiz.graded||{};
+ if(quiz.graded[q.id])return;quiz.graded[q.id]=g;fGrade(q.id,g);save();render()}
+function flushGrade(){const q=quiz.list[quiz.idx];quiz.graded=quiz.graded||{};
+ if(quiz.mode!=='exam'&&quiz.answers[q.id]===q.answer&&!quiz.graded[q.id]){quiz.graded[q.id]=2;fGrade(q.id,2);save()}}
+function moveQ(d){flushGrade();quiz.idx=Math.min(quiz.list.length-1,Math.max(0,quiz.idx+d));render()}
+function finishPractice(){flushGrade();quiz.done=true;render()}
 function finishExam(){if(!quiz||quiz.done)return;clearInterval(quiz.timer);
  quiz.list.forEach(q=>{const ok=quiz.answers[q.id]===q.answer;
   attempts.push({id:q.id,subject:q.subject,ok,t:Date.now()});
-  if(!ok)wrong[q.id]={mastered:false,t:Date.now()}});
+  if(!ok)wrong[q.id]={mastered:false,t:Date.now()};
+  fGrade(q.id,ok?2:1)});
  checkin();save();quiz.done=true;render()}
 function vQuizResult(){const total=quiz.list.length;
  const right=quiz.list.filter(q=>quiz.answers[q.id]===q.answer).length;
@@ -224,11 +265,17 @@ function vQuizResult(){const total=quiz.list.length;
  <p>你的答案：${quiz.answers[q.id]===undefined?'未答':'ABCD'[quiz.answers[q.id]]} · 正确答案：${'ABCD'[q.answer]}</p>
  <p class="muted">${esc(q.explanation)}</p></details>`).join('')}</div>`}
 
-function vWrong(){const ids=Object.keys(wrong).filter(id=>!wrong[id].mastered);
+function startDue(){const ids=dueList();if(!ids.length)return;
+ quiz={mode:'practice',list:ids.map(id=>({...Q[id],id:+id})),idx:0,answers:{},done:false};tab='quiz';render()}
+function vWrong(){const ids=Object.keys(wrong).filter(id=>!wrong[id].mastered)
+ .sort((a,b)=>(fsrs[a]?fsrs[a].due:0)-(fsrs[b]?fsrs[b].due:0));
  if(!ids.length){$('#app').innerHTML='<div class="card"><h2>错题本是空的</h2><p class="muted">去刷一组题，答错的会自动收进来。</p><button onclick="startQuiz(\'random\')">随机刷20题</button></div>';return}
  $('#app').innerHTML=`<div class="card"><h2>待攻克错题 ${ids.length} 道</h2>
- <button onclick="startWrong()">重做全部错题</button></div>`+
+ <p class="muted">按到期日排：最该复习的在最上面。今日到期 ${dueList().length} 题。</p>
+ <div class="btnrow"><button onclick="startDue()">只做今日到期</button>
+ <button class="secondary" onclick="startWrong()">重做全部错题</button></div></div>`+
  ids.map(id=>{const q=Q[id];return `<div class="card"><p><span class="tag">${q.subject}</span><span class="tag">${esc(q.chapter)}</span></p>
+ <p><span class="tag">${dueLabel(id)}</span><span class="muted">难度 ${fsrs[id]?fsrs[id].d.toFixed(1):'-'} · 记忆能撑约 ${fsrs[id]?Math.round(fsrs[id].s):'-'} 天</span></p>
  <h3>${esc(q.question)}</h3><p class="muted">正确答案：${'ABCD'[q.answer]}. ${esc(q.options[q.answer])}</p>
  <p>${esc(q.explanation)}</p>
  <button class="ghost" onclick="master(${id})">标记已掌握</button></div>`}).join('')}
@@ -246,7 +293,7 @@ function vProgress(){const s=stats();
  <div class="card"><h2>分科进度</h2>${row('科目一')}${row('科目二')}
  <p class="muted">题库共 ${Q.length} 题，已覆盖 ${new Set(attempts.map(a=>a.id)).size} 题。目标：模拟考试稳定 70 分以上再上考场。</p></div>
  <div class="card"><h2>重新开始</h2><p class="muted">清空刷题记录、错题和打卡（进度保存在本机浏览器）。</p>
- <button class="ghost" onclick="if(confirm('确定清空全部进度？')){attempts=[];wrong={};tasks={};checkins=[];save();render()}">清空进度</button></div>`}
+ <button class="ghost" onclick="if(confirm('确定清空全部进度？')){attempts=[];wrong={};tasks={};checkins=[];fsrs={};save();render()}">清空进度</button></div>`}
 
 fetch('questions.json').then(r=>r.json()).then(d=>{Q=d;render()})
  .catch(()=>{$('#app').innerHTML='<div class="card"><h2>题库加载失败</h2><p class="muted">请刷新页面重试。</p></div>'});
